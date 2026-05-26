@@ -5,7 +5,9 @@ const app = express();
 
 
 // IMPORT ROUTES
+const authRoutes = require("./routes/authRoutes");
 const taskRoutes =require("./routes/taskRoutes");
+const logRoutes =require("./routes/LogRoutes");
 
 
 // MIDDLEWARE
@@ -15,7 +17,9 @@ app.use(express.json());
 
 
 // ROUTES
+app.use("/auth", authRoutes);
 app.use("/tasks", taskRoutes);
+app.use("/logs", logRoutes);
 
 // TEST ROUTE
 app.get("/", (req, res) => {

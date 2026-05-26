@@ -15,13 +15,11 @@ exports.registerUser = async (req, res) => {
                 message: "All fields are required",
             });
         }
-
         //  existing 
         const userExists = await pool.query(
             "SELECT * FROM users WHERE email = $1",
             [email]
         );
-
         if (userExists.rows.length > 0) {
             return res.status(400).json({
                 message: "User already exists",
@@ -46,9 +44,7 @@ exports.registerUser = async (req, res) => {
         });
 
     } catch (error) {
-
         console.log(error);
-
         res.status(500).json({
             message: "Server Error",
         });
@@ -61,7 +57,6 @@ exports.registerUser = async (req, res) => {
 exports.loginUser = async (req, res) => {
 
     try {
-
         const { email, password } = req.body;
         // Check empty
         if (!email || !password) {
@@ -118,9 +113,7 @@ exports.loginUser = async (req, res) => {
         });
 
     } catch (error) {
-
         console.log(error);
-
         res.status(500).json({
             message: "Server Error",
         });
