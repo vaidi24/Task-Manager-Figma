@@ -9,14 +9,13 @@ const {
     getTasks,
     getSubTasks,
     deleteTask,
-    deleteSubTask
+    deleteSubTask,
+    updateSubTaskStatus
+
 } = require("../controllers/taskController");
 
-const authMiddleware =
-    require("../middleware/authMiddleware");
-
-
-
+const authMiddleware = 
+ require("../middleware/authMiddleware");
 // CREATE TASK
 router.post("/create",authMiddleware,createTask);
 
@@ -48,5 +47,14 @@ router.delete(
     deleteSubTask
 );
 // DELETE /tasks/delete-subtask/5
+
+// UPDATE SUBTASK STATUS
+router.put(
+    "/subtask-status/:id",
+    authMiddleware,
+    updateSubTaskStatus
+);
+//PUT /tasks/subtask-status/5
+
 
 module.exports = router;

@@ -18,22 +18,6 @@ const createTask = async (req, res) => {
                 message: "Task name is required"
             });
         }
-
-        const completed = await pool.query(
-            `SELECT COUNT(*) FROM sub_tasks
-            WHERE task_id = $1
-            AND status = 'Completed'`,
-            [taskId]
-        );
-        const completedCount = Number(completed.rows[0].count);
-
-        const Total = await pool.query(
-            `SELECT COUNT(*) FROM sub_tasks
-            WHERE task_id = $1
-            AND status = 'Total'`,
-            [taskId]
-        );
-        const TotalCount = Number(Total.rows[0].count);
     
         // CREATE TASK
         const taskResult = await pool.query(
@@ -47,7 +31,7 @@ const createTask = async (req, res) => {
             )
             RETURNING *`,
             [
-                name, assigned_to, "Not Started", priority, due_date, estimated, ((completedCount/TotalCount)*100), 0, userId
+                name, assigned_to, "Not Started", priority, due_date, estimated, 0, 0, userId
             ]
         );
         const task = taskResult.rows[0];
@@ -278,4 +262,206 @@ const deleteSubTask = async (req, res) => {
     }
 };
 
-module.exports = {createTask, getTasks, getSubTasks, deleteTask, deleteSubTask};
+// UPDATE SUBTASK STATUS
+const updateSubTaskStatus = async (req, res) => {
+
+    try {
+
+        const { id } = req.params;
+
+        const { status } = req.body;
+
+
+
+        // VALID STATUS
+        const validStatus = [
+            "Not Started",
+            "In Progress",
+            "Completed"
+        ];
+
+
+        if (!validStatus.includes(status)) {
+
+            return res.status(400).json({
+                message: "Invalid status"
+            });
+        }
+
+
+
+        // UPDATE SUBTASK STATUS
+        const subTaskResult = await pool.query(
+
+            `UPDATE sub_tasks
+
+             SET status = $1
+
+             WHERE id = $2
+
+             RETURNING *`,
+
+            [status, id]
+        );
+
+
+
+        if (subTaskResult.rows.length === 0) {
+
+            return res.status(404).json({
+                message: "Subtask not found"
+            });
+        }
+
+
+
+        const subTask =
+            subTaskResult.rows[0];
+
+
+
+        const taskId =
+            subTask.task_id;
+
+
+
+        // GET ALL SUBTASKS OF TASK
+        const allSubTasks = await pool.query(
+
+            `SELECT status
+             FROM sub_tasks
+             WHERE task_id = $1`,
+
+            [taskId]
+        );
+
+
+
+        const subTasks =
+            allSubTasks.rows;
+
+
+
+        // COUNTS
+        const totalSubTasks =
+            subTasks.length;
+
+
+        const completedCount =
+            subTasks.filter(
+                item =>
+                item.status === "Completed"
+            ).length;
+
+
+        const inProgressCount =
+            subTasks.filter(
+                item =>
+                item.status === "In Progress"
+            ).length;
+
+
+        const notStartedCount =
+            subTasks.filter(
+                item =>
+                item.status === "Not Started"
+            ).length;
+
+
+
+        // TASK STATUS
+        let taskStatus =
+            "Not Started";
+
+
+
+        // ALL COMPLETED
+        if (
+            completedCount === totalSubTasks
+        ) {
+
+            taskStatus = "Completed";
+        }
+
+
+        // ANY IN PROGRESS
+        else if (
+            inProgressCount > 0
+        ) {
+
+            taskStatus = "In Progress";
+        }
+
+
+        // ALL NOT STARTED
+        else if (
+            notStartedCount === totalSubTasks
+        ) {
+
+            taskStatus = "Not Started";
+        }
+
+
+
+        // CALCULATE PROGRESS
+        const progress =
+            Math.floor(
+                (completedCount /
+                totalSubTasks) * 100
+            );
+
+
+
+        // UPDATE TASK
+        await pool.query(
+
+            `UPDATE tasks
+
+             SET
+
+                status = $1,
+
+                progress = $2
+
+             WHERE id = $3`,
+
+            [
+                taskStatus,
+                progress,
+                taskId
+            ]
+        );
+
+
+
+        res.status(200).json({
+
+            message:
+                "Subtask status updated",
+
+            subtask_status: status,
+
+            task_status: taskStatus,
+
+            progress
+        });
+
+    } catch (error) {
+
+        console.log(error);
+
+        res.status(500).json({
+            message: "Server Error"
+        });
+    }
+};
+
+
+module.exports = {
+    createTask,
+    getTasks,
+    getSubTasks,
+    deleteTask,
+    deleteSubTask,
+    updateSubTaskStatus
+};

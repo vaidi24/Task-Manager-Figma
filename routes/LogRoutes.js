@@ -5,7 +5,8 @@ const express = require("express");
 const router = express.Router();
 
 const {
-    createLog
+    createLog,
+    getSubTaskLogs
 } = require("../controllers/logController");
 
 const authMiddleware =
