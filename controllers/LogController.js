@@ -22,7 +22,7 @@ const createLog = async (req, res) => {
 
         const subTask =subTaskResult.rows[0];
 
-        // CALCULATE DURATION
+        // CALCULATE DURATION in seconds
         const start = new Date(start_time);
         const end = new Date(end_time);
         const duration =Math.floor( (end - start) / 1000);
@@ -45,7 +45,6 @@ const createLog = async (req, res) => {
         );
 
 
-
         // FIRST LOG -> SET SUBTASK START TIME
         if (!subTask.start_time) {
 
@@ -64,12 +63,10 @@ const createLog = async (req, res) => {
         await pool.query(
             `UPDATE sub_tasks
              SET
-                end_time = $1,
                 total_time = total_time + $2,
                 status = $3
              WHERE id = $4`,
             [
-                end_time,
                 duration,
                 "In Progress",
                 subTaskId
@@ -110,6 +107,7 @@ const getSubTaskLogs = async (req, res) => {
 
     try {
         const { subTaskId } = req.params;
+        // GET /subtasks/5/logs
         // GET SUBTASK + TASK DETAILS
         const subTaskResult = await pool.query(
             `SELECT

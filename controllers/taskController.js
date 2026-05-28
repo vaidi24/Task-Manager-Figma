@@ -266,12 +266,8 @@ const deleteSubTask = async (req, res) => {
 const updateSubTaskStatus = async (req, res) => {
 
     try {
-
         const { id } = req.params;
-
         const { status } = req.body;
-
-
 
         // VALID STATUS
         const validStatus = [
@@ -280,72 +276,67 @@ const updateSubTaskStatus = async (req, res) => {
             "Completed"
         ];
 
-
         if (!validStatus.includes(status)) {
-
             return res.status(400).json({
                 message: "Invalid status"
             });
         }
 
+        // IF STATUS = COMPLETED  // GET LATEST LOG END TIME
 
+        let latestEndTime = null;
+        if (status === "Completed") {
+            const latestLog = await pool.query(
+                `SELECT end_time
+                FROM subtask_log
+                WHERE sub_tasks_id = $1
+                ORDER BY end_time DESC
+                LIMIT 1`,
+                [id]
+            );
+
+            if (latestLog.rows.length > 0) {
+                latestEndTime =latestLog.rows[0].end_time;
+            }
+        }
 
         // UPDATE SUBTASK STATUS
         const subTaskResult = await pool.query(
-
             `UPDATE sub_tasks
-
-             SET status = $1
-
-             WHERE id = $2
-
-             RETURNING *`,
-
-            [status, id]
+            SET
+                status = $1,
+                end_time = COALESCE($2, end_time)
+            WHERE id = $3
+            RETURNING *`,
+            [
+                status,
+                latestEndTime,
+                id
+            ]
         );
 
-
-
         if (subTaskResult.rows.length === 0) {
-
             return res.status(404).json({
                 message: "Subtask not found"
             });
         }
 
-
-
-        const subTask =
-            subTaskResult.rows[0];
-
-
-
-        const taskId =
-            subTask.task_id;
-
+        const subTask =subTaskResult.rows[0];
+        const taskId =subTask.task_id;
 
 
         // GET ALL SUBTASKS OF TASK
         const allSubTasks = await pool.query(
-
             `SELECT status
              FROM sub_tasks
              WHERE task_id = $1`,
-
             [taskId]
         );
 
-
-
-        const subTasks =
-            allSubTasks.rows;
-
-
+        const subTasks =allSubTasks.rows;
 
         // COUNTS
-        const totalSubTasks =
-            subTasks.length;
-
+        const totalSubTasks =subTasks.length;
 
         const completedCount =
             subTasks.filter(
@@ -367,64 +358,39 @@ const updateSubTaskStatus = async (req, res) => {
                 item.status === "Not Started"
             ).length;
 
-
-
-        // TASK STATUS
-        let taskStatus =
-            "Not Started";
-
-
+        // TASK STATUS default 
+        let taskStatus = "Not Started";
 
         // ALL COMPLETED
-        if (
-            completedCount === totalSubTasks
-        ) {
-
+        if ( completedCount === totalSubTasks) {
             taskStatus = "Completed";
         }
 
 
         // ANY IN PROGRESS
-        else if (
-            inProgressCount > 0
-        ) {
-
+        else if ( inProgressCount > 0 ) {
             taskStatus = "In Progress";
         }
 
-
         // ALL NOT STARTED
-        else if (
-            notStartedCount === totalSubTasks
-        ) {
-
+        else if ( notStartedCount === totalSubTasks ) {
             taskStatus = "Not Started";
         }
-
-
 
         // CALCULATE PROGRESS
         const progress =
             Math.floor(
-                (completedCount /
-                totalSubTasks) * 100
+                (completedCount /totalSubTasks) * 100
             );
-
 
 
         // UPDATE TASK
         await pool.query(
-
             `UPDATE tasks
-
              SET
-
                 status = $1,
-
                 progress = $2
-
              WHERE id = $3`,
-
             [
                 taskStatus,
                 progress,
@@ -432,24 +398,15 @@ const updateSubTaskStatus = async (req, res) => {
             ]
         );
 
-
-
         res.status(200).json({
-
-            message:
-                "Subtask status updated",
-
+            message: "Subtask status updated",
             subtask_status: status,
-
             task_status: taskStatus,
-
             progress
         });
 
     } catch (error) {
-
         console.log(error);
-
         res.status(500).json({
             message: "Server Error"
         });
